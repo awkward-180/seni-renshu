@@ -190,6 +190,9 @@ main>section.q{min-width:0}
 .set-tab{font:inherit;font-size:13.5px;font-weight:700;border:1.5px solid var(--indigo);background:var(--paper);color:var(--indigo);border-radius:999px;padding:3px 14px;cursor:pointer;white-space:nowrap}
 .set-tab .st{font-family:var(--font-mono);font-weight:500;font-size:12.5px;margin-left:6px;opacity:.85}
 .set-tab[aria-selected="true"]{background:var(--indigo);color:var(--paper)}
+@media (max-width:560px){#reset{white-space:normal;flex:0 1 auto;min-width:0;line-height:1.25}}   /* 「もう一度押すと…を消去」の間だけ横にはみ出していた（2026-12-11） */
+.set-tab.test-tab{border-color:var(--mark);color:var(--mark)}.set-tab.test-tab[aria-selected="true"]{background:var(--mark);color:var(--paper)}
+.sets-tbl tr.test-row th,.sets-tbl tr.test-row td{border-top:2px solid var(--line)}
 .set-tab:focus-visible{outline:2px solid var(--indigo);outline-offset:2px}
 .avg{margin-left:auto;font-size:13px;color:var(--muted);white-space:nowrap}
 .avg b{font-family:var(--font-mono);font-size:17px;color:var(--mark);font-variant-numeric:tabular-nums;margin:0 1px}
@@ -793,6 +796,27 @@ const SETS = [
  {no:'⑥',name:'練習問題⑥',date:'2026年12月1日配布',Q:Q6,skey:'seni-renshu6-answers',
   points:[['q7','問7 平編・リブ編・パール編'],['q6','問6 編物物性・スナッギング'],['q10','問10 染色・色管理'],['q11','問11 前処理・減量加工・漂白'],['q12','問12 仕上加工'],['q2','問2 吸湿性・水分率'],['q3','問3 物性・複合繊維']]}
 ];
+// ===== 理解度テスト（2026-12-11）=====
+// 練習問題①〜⑥の「学びのポイント」の大問だけから選んだ50問（各問題集8〜9問、大問ごとに偏りなく）。
+// 問題文・選択肢・正解・解説は元の問題集のデータをそのまま使う（ここでは [問題集番号, 大問ID, 記号] だけを持つ）。
+// 同じ知識を問う小問が重ならないように選んだ（例：ザプロ加工は①問11-Hだけ、パール編のウエール方向は⑤問6-Eだけ）。
+const TEST_PICK = [[1,"q7","B"],[1,"q7","F"],[1,"q8","D"],[1,"q10","D"],[1,"q11","C"],[1,"q11","H"],[1,"q12","C"],[1,"q12","G"],[2,"q5","D"],[2,"q7","C"],[2,"q7","I"],[2,"q10","C"],[2,"q10","G"],[2,"q11","D"],[2,"q12","C"],[2,"q12","H"],[3,"q5","C"],[3,"q5","G"],[3,"q7","E"],[3,"q9","C"],[3,"q11","C"],[3,"q11","H"],[3,"q12","C"],[3,"q12","G"],[4,"q3","C"],[4,"q3","H"],[4,"q6","E"],[4,"q7","E"],[4,"q9","D"],[4,"q10","D"],[4,"q11","A"],[4,"q11","C"],[4,"q12","E"],[5,"q1","D"],[5,"q1","J"],[5,"q2","C"],[5,"q6","E"],[5,"q7","C"],[5,"q10","D"],[5,"q11","C"],[5,"q11","H"],[5,"q12","E"],[6,"q2","E"],[6,"q3","E"],[6,"q6","C"],[6,"q7","E"],[6,"q7","G"],[6,"q10","E"],[6,"q11","E"],[6,"q12","E"]];
+function buildTest(){
+  return TEST_PICK.map(([si,qid,k],i)=>{
+    const S=SETS[si-1], src=S.Q.find(q=>q.id===qid), it=(src.sections ? src.sections.flatMap(x=>x.items) : src.items).find(x=>x.k===k), o=src.orig;   // itemsOf はこの下で定義されるので使わない
+    let orig, type='own';
+    if(o.type==='tf'){ orig={...o, tf:{[k]:o.tf[k]}}; type=src.type; }
+    else {
+      const sc=o.secs.find(x=>x.keys.includes(k));
+      // 語群の問題も、その1問だけを選ぶ形（元の語群の番号のまま）にする
+      if(o.type==='shared') orig={ins:o.ins, type:'para', bl:o.bl, secs:[{lab:sc.lab, text:sc.text, keys:[k]}], opts:{[k]:sc.words}};
+      else orig={...o, secs:[{...sc, keys:[k]}], opts:{[k]:o.opts[k]}};
+      if(o.itemx){ orig.itemx={[k]:o.itemx[k]}; orig.nolab=o.nolab; }
+    }
+    return {id:'t'+(i+1), t:'問'+(i+1), topic:`練習問題${S.no} ${src.t}－${k}（${src.topic}）`, type, star:false, items:[{...it}], orig};
+  });
+}
+SETS.push({no:'テスト', name:'理解度テスト', date:'練習問題①〜⑥の学びのポイントから50問', Q:buildTest(), skey:'seni-renshu-test-answers', points:[], test:true});
 const CUR_KEY = 'seni-renshu-set';
 const states = SETS.map(()=>({}));   // per set: key -> chosen number
 let revealAll = false;
@@ -825,7 +849,7 @@ function itemText(q,it){
   return t.slice(0,95);
 }
 function trackAnswer(q,it,n){
-  const id = SETS[cur].no + q.t + '-' + it.k;
+  const id = SETS[cur].test ? 'テスト' + q.t : SETS[cur].no + q.t + '-' + it.k;   // 理解度テストは「テスト問3」
   if (sent[id] || typeof gtag !== 'function') return;
   sent[id] = 1; try { localStorage.setItem(SENT_KEY, JSON.stringify(sent)); } catch (e) {}
   gtag('event','answer',{q_set: SETS[cur].name, q_id: id, q_text: itemText(q,it), q_correct: OK(it,n) ? 1 : 0});   // 全員正解扱いの小問（⑤問11-D）は、どれを選んでも1
@@ -835,7 +859,7 @@ function trackAnswer(q,it,n){
 function trackRedo(q,it){
   if (typeof gtag !== 'function') return;
   const set = SETS[cur];
-  const id = set.no + (q ? q.t : '') + (it ? '-' + it.k : '');
+  const id = set.no + (q ? q.t : '') + (it && !set.test ? '-' + it.k : '');
   const p = {q_set: set.name, q_id: id, redo_scope: it ? 'item' : q ? 'question' : 'set'};
   if (it) p.q_text = itemText(q,it);
   gtag('event','redo',p);
@@ -852,14 +876,14 @@ function pointScore(i){
   return {done, ok, total, score: done ? Math.round(ok/done*100) : null};
 }
 function avgScore(){
-  const sc = SETS.map((s,i)=>setScore(i)).filter(x=>x.score!=null);
+  const sc = SETS.map((s,i)=>s.test?{score:null}:setScore(i)).filter(x=>x.score!=null);   // 理解度テストは平均に入れない
   return sc.length ? Math.round(sc.reduce((n,x)=>n+x.score,0)/sc.length) : null;
 }
 function header(){
   const s = SETS[cur];
   document.getElementById('eyebrow').textContent = `第69期 繊維の一般知識テスト ／ ${s.date}`;
-  document.getElementById('title').textContent = `${s.name} 解答と解説`;
-  document.getElementById('points').innerHTML = '<span class="lbl">学びのポイント</span>' + s.points.map(([id,t])=>`<a class="pt" href="#${id}">${t}</a>`).join('');
+  document.getElementById('title').textContent = s.test ? s.name : `${s.name} 解答と解説`;
+  document.getElementById('points').innerHTML = s.test ? '<span class="lbl">出題範囲</span><span class="pt">練習問題①〜⑥の「学びのポイント」の大問から50問</span>' : '<span class="lbl">学びのポイント</span>' + s.points.map(([id,t])=>`<a class="pt" href="#${id}">${t}</a>`).join('');
   document.title = `繊維の一般知識 ${s.name}`;
 }
 function switchSet(i){
@@ -1023,23 +1047,25 @@ function render(){
   const total = Q.reduce((n,q)=>n+itemsOf(q).length,0);
   const av = avgScore();
   const setsEl = document.getElementById('sets'), setsSL = setsEl.scrollLeft;
-  setsEl.innerHTML = SETS.map((s,i)=>{const sc=setScore(i); return `<button type="button" class="set-tab" role="tab" data-set="${i}" aria-selected="${i===cur}"><span class="tl">練習問題</span>${s.no}<span class="st">${sc.score==null?'未解答':sc.score+'点'}</span></button>`;}).join('') + `<span class="avg">平均 <b>${av==null?'—':av}</b>${av==null?'':'点'}</span>`;
+  const tabH = (s,i)=>{const sc=setScore(i); return `<button type="button" class="set-tab${s.test?' test-tab':''}" role="tab" data-set="${i}" aria-selected="${i===cur}">${s.test?'理解度テスト':'<span class="tl">練習問題</span>'+s.no}<span class="st">${sc.score==null?'未解答':sc.score+'点'}</span></button>`;};
+  setsEl.innerHTML = SETS.map((s,i)=>s.test?'':tabH(s,i)).join('') + `<span class="avg">平均 <b>${av==null?'—':av}</b>${av==null?'':'点'}</span>` + SETS.map((s,i)=>s.test?tabH(s,i):'').join('');
   // スマホでは問題集のボタンが横スクロールになる（⑥で6つ）。描き直しても横の位置を保ち、開いている問題集のボタンが隠れないようにする（2026-12-03）
   setsEl.scrollLeft = setsSL;
-  { const at = setsEl.children[cur]; if (at) { const r = at.getBoundingClientRect(), pr = setsEl.getBoundingClientRect();
+  { const at = setsEl.querySelector(`[data-set="${cur}"]`); if (at) { const r = at.getBoundingClientRect(), pr = setsEl.getBoundingClientRect();
     if (r.right > pr.right) setsEl.scrollLeft += r.right - pr.right + 8; else if (r.left < pr.left) setsEl.scrollLeft -= pr.left - r.left + 8; } }
-  const setRows = SETS.map((s,i)=>{const sc=setScore(i); return `<tr class="${i===cur?'cur':''}"><th>${s.name}</th><td class="num">${sc.done?sc.ok+' / '+sc.done+'問正解':'未解答'}<br><small>${sc.done+' / '+sc.total+'問解答'}</small></td><td class="num">${sc.score==null?'—':sc.score+'点'}</td></tr>`;}).join('');
-  const counted = SETS.filter((s,i)=>setScore(i).score!=null).map(s=>s.no).join('・');
+  const setRows = SETS.map((s,i)=>{if(s.test) return ''; const sc=setScore(i); return `<tr class="${i===cur?'cur':''}"><th>${s.name}</th><td class="num">${sc.done?sc.ok+' / '+sc.done+'問正解':'未解答'}<br><small>${sc.done+' / '+sc.total+'問解答'}</small></td><td class="num">${sc.score==null?'—':sc.score+'点'}</td></tr>`;}).join('');
+  const counted = SETS.filter((s,i)=>!s.test&&setScore(i).score!=null).map(s=>s.no).join('・');
+  const testRows = SETS.map((s,i)=>{if(!s.test) return ''; const sc=setScore(i); return `<tr class="test-row${i===cur?' cur':''}"><th>${s.name}</th><td class="num">${sc.done?sc.ok+' / '+sc.done+'問正解':'未解答'}<br><small>${sc.done+' / '+sc.total+'問解答'}</small></td><td class="num">${sc.score==null?'—':sc.score+'点'}</td></tr>`;}).join('');
   const rows = Q.map(q=>{const its=itemsOf(q); const o=its.filter(it=>OK(it,state[keyOf(q,it.k)])).length; const dn=its.filter(it=>state[keyOf(q,it.k)]!=null).length; return `<tr><th><a href="#${q.id}">${q.t}</a></th><td class="topic">${esc(q.topic)}</td><td class="num${dn&&o===dn?' full':''}">${dn?o+' / '+dn+'問正解':'未解答'}</td><td class="num">${dn?Math.round(o/dn*100)+'点':'—'}</td></tr>`;}).join('');
-  const ptRows = SETS.map((s,i)=>{const sc=pointScore(i); return `<tr class="${i===cur?'cur':''}"><th>${s.name}</th><td class="num">${sc.done?sc.ok+' / '+sc.done+'問正解':'未解答'}<br><small>${sc.done+' / '+sc.total+'問解答'}</small></td><td class="num">${sc.score==null?'—':sc.score+'点'}</td></tr>`;}).join('');
-  const ptSc = SETS.map((s,i)=>pointScore(i).score).filter(x=>x!=null);
+  const ptRows = SETS.map((s,i)=>{if(s.test) return ''; const sc=pointScore(i); return `<tr class="${i===cur?'cur':''}"><th>${s.name}</th><td class="num">${sc.done?sc.ok+' / '+sc.done+'問正解':'未解答'}<br><small>${sc.done+' / '+sc.total+'問解答'}</small></td><td class="num">${sc.score==null?'—':sc.score+'点'}</td></tr>`;}).join('');
+  const ptSc = SETS.map((s,i)=>s.test?null:pointScore(i).score).filter(x=>x!=null);
   const ptAv = ptSc.length ? Math.round(ptSc.reduce((a,b)=>a+b,0)/ptSc.length) : null;
   const ptQ = SETS[cur].points.map(([qid,label])=>{const q=Q.find(x=>x.id===qid); const its=itemsOf(q); const o=its.filter(it=>OK(it,state[keyOf(q,it.k)])).length; const dn=its.filter(it=>state[keyOf(q,it.k)]!=null).length; return `<tr><th><a href="#${q.id}">${esc(label)}</a></th><td class="num${dn&&o===dn?' full':''}">${dn?o+' / '+dn+'問正解':'未解答'}</td><td class="num">${dn?Math.round(o/dn*100)+'点':'—'}</td></tr>`;}).join('');
-  const ptHTML = `<h3 class="pt-h">学びのポイントだけの得点</h3><p class="rmeta">「学びのポイント」の印が付いた大問だけで、解いた問題を100点満点に換算しています。</p><div class="tbl sets-tbl"><table><tbody>${ptRows}<tr class="avg-row"><th>平均</th><td class="num"></td><td class="num">${ptAv==null?'—':ptAv+'点'}</td></tr></tbody></table></div><h3>${SETS[cur].name}の学びのポイント</h3><div class="tbl pt-q"><table><tbody>${ptQ}</tbody></table></div>`;
-  document.getElementById('result').innerHTML = `<h2>現在の得点</h2><div class="big"><b>${av==null?'—':av}</b><span>${av==null?'':'点'}（平均）</span></div><p class="rmeta">${av==null?'まだ解答がありません。':'解答した問題集（'+counted+'）の得点の平均です。'}各問題集の得点は、解いた問題だけで100点満点に換算しています。</p><div class="tbl sets-tbl"><table><tbody>${setRows}<tr class="avg-row"><th>平均</th><td class="num"></td><td class="num">${av==null?'—':av+'点'}</td></tr></tbody></table></div>${ptHTML}<h3>${SETS[cur].name}の問題別（全${total}問中 ${done}問解答・${ok}問正解）</h3><div class="tbl"><table><tbody>${rows}</tbody></table></div>`;
+  const ptHTML = `<h3 class="pt-h">学びのポイントだけの得点</h3><p class="rmeta">「学びのポイント」の印が付いた大問だけで、解いた問題を100点満点に換算しています。</p><div class="tbl sets-tbl"><table><tbody>${ptRows}<tr class="avg-row"><th>平均</th><td class="num"></td><td class="num">${ptAv==null?'—':ptAv+'点'}</td></tr></tbody></table></div>${SETS[cur].test?'':`<h3>${SETS[cur].name}の学びのポイント</h3><div class="tbl pt-q"><table><tbody>${ptQ}</tbody></table></div>`}`;
+  document.getElementById('result').innerHTML = `<h2>現在の得点</h2><div class="big"><b>${av==null?'—':av}</b><span>${av==null?'':'点'}（平均）</span></div><p class="rmeta">${av==null?'まだ解答がありません。':'解答した問題集（'+counted+'）の得点の平均です。'}各問題集の得点は、解いた問題だけで100点満点に換算しています。理解度テストは平均に入れていません。</p><div class="tbl sets-tbl"><table><tbody>${setRows}<tr class="avg-row"><th>平均</th><td class="num"></td><td class="num">${av==null?'—':av+'点'}</td></tr>${testRows}</tbody></table></div>${ptHTML}<h3>${SETS[cur].name}の問題別（全${total}問中 ${done}問解答・${ok}問正解）</h3><div class="tbl"><table><tbody>${rows}</tbody></table></div>`;
   const rb=document.getElementById('revealAll'); rb.textContent = revealAll ? '元に戻す' : '解答をすべて表示'; rb.classList.toggle('primary',!revealAll); rb.classList.toggle('back',revealAll); rb.setAttribute('aria-pressed',String(revealAll));
   document.getElementById('revealNote').hidden = !revealAll;
-  if(!resetArmed) document.getElementById('reset').textContent = SETS[cur].no+'をリセット';
+  if(!resetArmed) document.getElementById('reset').textContent = SETS[cur].test ? 'リセット' : SETS[cur].no+'をリセット';   // テストは短く（スマホで横にはみ出すため）
   document.getElementById('saveNote').textContent = canSave ? '押した解答は問題集ごとにこの端末のブラウザに自動で保存され、次に開いたときも続きから解けます（リセットは表示中の問題集だけを消去）。' : 'この環境では解答を保存できません。ページを閉じると解答は消えます。';
   applyZoom();
 }
@@ -1086,7 +1112,7 @@ document.getElementById('main').addEventListener('click',e=>{
 });
 document.getElementById('revealAll').addEventListener('click',()=>{revealAll=!revealAll;render();});
 document.getElementById('reset').addEventListener('click',e=>{
-  if(!resetArmed){ e.currentTarget.textContent='もう一度押すと'+SETS[cur].no+'を消去'; resetArmed=setTimeout(()=>{resetArmed=null; render();},3000); return; }
+  if(!resetArmed){ e.currentTarget.textContent=SETS[cur].test?'もう一度押すと消去':'もう一度押すと'+SETS[cur].no+'を消去'; resetArmed=setTimeout(()=>{resetArmed=null; render();},3000); return; }
   clearTimeout(resetArmed); resetArmed=null;
   trackRedo(null,null);
   for(const k in state) delete state[k]; revealAll=false;
