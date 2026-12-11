@@ -191,6 +191,7 @@ main>section.q{min-width:0}
 .set-tab .st{font-family:var(--font-mono);font-weight:500;font-size:12.5px;margin-left:6px;opacity:.85}
 .set-tab[aria-selected="true"]{background:var(--indigo);color:var(--paper)}
 @media (max-width:560px){#reset{white-space:normal;flex:0 1 auto;min-width:0;line-height:1.25}}   /* 「もう一度押すと…を消去」の間だけ横にはみ出していた（2026-12-11） */
+.stmt.tst{display:block}
 .set-tab.test-tab{border-color:var(--mark);color:var(--mark)}.set-tab.test-tab[aria-selected="true"]{background:var(--mark);color:var(--paper)}
 .sets-tbl tr.test-row th,.sets-tbl tr.test-row td{border-top:2px solid var(--line)}
 .set-tab:focus-visible{outline:2px solid var(--indigo);outline-offset:2px}
@@ -801,17 +802,53 @@ const SETS = [
 // 問題文・選択肢・正解・解説は元の問題集のデータをそのまま使う（ここでは [問題集番号, 大問ID, 記号] だけを持つ）。
 // 同じ知識を問う小問が重ならないように選んだ（例：ザプロ加工は①問11-Hだけ、パール編のウエール方向は⑤問6-Eだけ）。
 const TEST_PICK = [[1,"q7","B"],[1,"q7","F"],[1,"q8","D"],[1,"q10","D"],[1,"q11","C"],[1,"q11","H"],[1,"q12","C"],[1,"q12","G"],[2,"q5","D"],[2,"q7","C"],[2,"q7","I"],[2,"q10","C"],[2,"q10","G"],[2,"q11","D"],[2,"q12","C"],[2,"q12","H"],[3,"q5","C"],[3,"q5","G"],[3,"q7","E"],[3,"q9","C"],[3,"q11","C"],[3,"q11","H"],[3,"q12","C"],[3,"q12","G"],[4,"q3","C"],[4,"q3","H"],[4,"q6","E"],[4,"q7","E"],[4,"q9","D"],[4,"q10","D"],[4,"q11","A"],[4,"q11","C"],[4,"q12","E"],[5,"q1","D"],[5,"q1","J"],[5,"q2","C"],[5,"q6","E"],[5,"q7","C"],[5,"q10","D"],[5,"q11","C"],[5,"q11","H"],[5,"q12","E"],[6,"q2","E"],[6,"q3","E"],[6,"q6","C"],[6,"q7","E"],[6,"q7","G"],[6,"q10","E"],[6,"q11","E"],[6,"q12","E"]];
+// テスト用に、1問だけの問題として読める形に直す（2026-12-11、本人の指示）
+//  - 指示文の「A～G」「Ⅰ～Ⅴ」などの範囲や「解答記入欄にマーク」をなくし、1問用の指示文にする
+//  - 本文の「B．」「Ⅲ．」などの番号を外す。答える空欄は［　　］で示し、同じ文のほかの空欄には正解の語句を入れる
+//  - 本文中の（1．…　2．…）の選択肢は、下の選択肢ボタンと重なるので外す
+//  - 図に記号が書き込まれている問題（④問7・⑤問7）は、図と合わせるため記号を残す
+function tStripGroups(t){
+  let i;
+  while((i=t.indexOf('（1．'))>=0){
+    let d=0, j=i;
+    for(; j<t.length; j++){ if(t[j]==='（') d++; else if(t[j]==='）'){ d--; if(d===0) break; } }
+    let a=i, b=j+1;
+    if(t[a-1]==='\n') a--;
+    t=t.slice(0,a)+t.slice(b);
+  }
+  return t.replace(/\n+$/,'');
+}
+const T_TF  = '次の記述について、①②の両方が正しい場合には『1』、①が正しく②が間違っている場合には『2』、①が間違っており②が正しい場合には『3』、①②の両方が間違っている場合には『4』を選びなさい。';
+const T_TF3 = '次の文の下線部について、①②の両方が正しい場合には『1』、①②のいずれかが誤っている場合には『2』、①②の両方が誤っている場合には『3』を選びなさい。正誤は下線部分で判断すること。';
 function buildTest(){
   return TEST_PICK.map(([si,qid,k],i)=>{
-    const S=SETS[si-1], src=S.Q.find(q=>q.id===qid), it=(src.sections ? src.sections.flatMap(x=>x.items) : src.items).find(x=>x.k===k), o=src.orig;   // itemsOf はこの下で定義されるので使わない
+    const S=SETS[si-1], src=S.Q.find(q=>q.id===qid), its=(src.sections ? src.sections.flatMap(x=>x.items) : src.items), it=its.find(x=>x.k===k), o=src.orig;   // itemsOf はこの下で定義されるので使わない
+    const note = (o.ins.match(/なお、[^。]*。/)||[''])[0];
     let orig, type='own';
-    if(o.type==='tf'){ orig={...o, tf:{[k]:o.tf[k]}}; type=src.type; }
-    else {
-      const sc=o.secs.find(x=>x.keys.includes(k));
-      // 語群の問題も、その1問だけを選ぶ形（元の語群の番号のまま）にする
-      if(o.type==='shared') orig={ins:o.ins, type:'para', bl:o.bl, secs:[{lab:sc.lab, text:sc.text, keys:[k]}], opts:{[k]:sc.words}};
-      else orig={...o, secs:[{...sc, keys:[k]}], opts:{[k]:o.opts[k]}};
-      if(o.itemx){ orig.itemx={[k]:o.itemx[k]}; orig.nolab=o.nolab; }
+    if(o.type==='tf'){
+      orig={...o, tf:{[k]:o.tf[k]}, ins:o.tf3?T_TF3:T_TF, tst:true}; type=src.type;
+    } else {
+      const sc=o.secs.find(x=>x.keys.includes(k)), opts = o.type==='shared' ? sc.words : o.opts[k];
+      if(o.itemx){
+        // 語句や図で答える問題（③問5・④問7・⑤問7）
+        const fig = /\{\{fig:/.test(sc.text);
+        let ins = o.ins.replace(/［?[A-L]］?\s*[～〜]\s*［?[A-L]］?/, m=>m[0]==='［'?`［${k}］`:k).replace('それぞれの組織','次の組織')
+          .replace(/を?(次の\d+～\d+の中から|(下記の)?(各々の)?語群の中から)選び、解答(記入)?欄(の数字を|に数字で)(マーク|答え)(し)?なさい。/,'を選びなさい。');
+        orig={ins, type:'para', bl:o.bl, tst:true, nolab:true, secs:[{lab:'', text: fig ? sc.text : '', keys:[k]}], opts:{[k]:opts},
+              itemx:{[k]: fig ? o.itemx[k] : o.itemx[k].replace(/［[A-L]］/,'')}};
+      } else {
+        // 本文の中の空欄で答える問題（他の空欄には正解を入れる）と、記述に関係が深いものを選ぶ問題
+        const fill={};
+        sc.keys.forEach(x=>{ if(x===k) return; const ix=its.find(y=>y.k===x); fill[x] = o.type==='shared' ? sc.words[ix.a-1] : o.opts[x][ix.a-1]; });
+        let text = sc.text;
+        if(/^次の/.test(text)) text = text.split('\n').slice(1).join('\n');   // ⑥問2Ⅱのように本文の頭にある小問の指示文は外す
+        text = tStripGroups(text).replace(/\[([A-L])\]/g,(m0,x)=>x===k?m0:(fill[x]!=null?fill[x]:m0));
+        const hasBlank = text.includes('['+k+']'), table = /^<table/.test(text);
+        const ins = !hasBlank ? '次の記述に最も関係が深いものを選びなさい。'
+          : table ? (o.ins.includes('について、') ? o.ins.split('について、')[0]+'について、' : '') + '次の表の［　　］に入る最も適当なものを選びなさい。'
+          : '次の文中の［　　］に入る最も適当なものを選びなさい。' + note;
+        orig={ins, type:'para', bl:'tst', tst:true, secs:[{lab:'', text, keys:[k]}], opts:{[k]:opts}};
+      }
     }
     return {id:'t'+(i+1), t:'問'+(i+1), topic:`練習問題${S.no} ${src.t}－${k}（${src.topic}）`, type, star:false, items:[{...it}], orig};
   });
@@ -942,7 +979,7 @@ function exHTML(q,it,optText){
 function redoHTML(key){ return state[key]!=null ? `<button type="button" class="redo" data-key="${key}">この問題をやり直す</button>` : ''; }
 
 function rich(t){ return esc(t).replace(/&lt;(\/?)(sub|sup|tr|th|td|u)( colspan=&quot;\d&quot;)?&gt;/g,(m,a,b,c)=>'<'+a+b+(c?c.replace(/&quot;/g,'"'):'')+'>').replace(/&lt;table class=&quot;otbl( tl)?&quot;&gt;/g,(m,t)=>'<table class="otbl'+(t||'')+'">').replace(/&lt;\/table&gt;/g,'</table>').replace(/\n/g,'<br>').replace(/\{\{fig:([\w-]+)\}\}/g,(m,k)=>FIGS[k]?zoomHTML(k):''); }
-function mark(o,k){ return o.bl==='［］'?`［${k}］`:o.bl==='[]'?`[${k}]`:o.bl==='（ ）'?`（　${k}　）`:k; }
+function mark(o,k){ return o.bl==='tst'?'［　　］':o.bl==='［］'?`［${k}］`:o.bl==='[]'?`[${k}]`:o.bl==='（ ）'?`（　${k}　）`:k; }
 function oblanks(o,text,filled,s0){
   return rich(text).replace(/\[([A-L])\]/g,(m0,k)=>{
     const v=s0[k]; const cls=v==null?'':(v?' ok':' ng');
@@ -986,7 +1023,9 @@ function origBody(q){
   if(o.type==='tf'){
     const T=o.tf3?TF3:TF;
     return Object.keys(o.tf).map(k=>{const it=byK[k],[a,b]=o.tf[k];
-      const st = b==null ? `<div class="stmt"><span class="lab">${k}．</span><span>${rich(a)}</span></div>` : `<div class="stmt"><span class="lab">${k}．</span><span>①${rich(a)}</span></div><div class="stmt"><span></span><span>②${rich(b)}</span></div>`;
+      const kl = o.tst ? '' : k+'．';
+      const st = o.tst ? (b==null ? `<div class="stmt tst">${rich(a)}</div>` : `<div class="stmt tst">①${rich(a)}</div><div class="stmt tst">②${rich(b)}</div>`)   // テストは記号なしで左をそろえる
+        : b==null ? `<div class="stmt"><span class="lab">${kl}</span><span>${rich(a)}</span></div>` : `<div class="stmt"><span class="lab">${kl}</span><span>①${rich(a)}</span></div><div class="stmt"><span></span><span>②${rich(b)}</span></div>`;
       return `<div class="item"><div class="stmts">${st}</div>${chipHTML(q,it,T,false)}${exHTML(q,it)}</div>`;}).join('');
   }
   return o.secs.map((sc,si)=>{
@@ -1000,7 +1039,7 @@ function origBody(q){
       const it=byK[k], opts = o.type==='shared'? sc.words : o.opts[k];
       let head='';
       if(o.itemx) head = `<div class="item-text">${o.nolab?'':`<span class="lab">${k}．</span>`}${rich(o.itemx[k])}</div>`;
-      else if(/\[[A-L]\]/.test(sc.text)) head = `<div class="item-text"><span class="lab">${mark(o,k)}</span></div>`;
+      else if(!o.tst && /\[[A-L]\]/.test(sc.text)) head = `<div class="item-text"><span class="lab">${mark(o,k)}</span></div>`;
       return `<div class="item">${head}${chipHTML(q,it,opts,false)}${exHTML(q,it,opts[it.a-1])}</div>`;
     }).join('');
     return sticky ? `<div class="sec"><div class="stem-wrap">${text}${words}</div>${itemsH}</div>` : `<div class="sec">${text}${words}${itemsH}</div>`;
