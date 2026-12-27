@@ -83,9 +83,6 @@ window.pdfReport = (C, full) => {
   if (rr.length) redoSec[0].headlineLevel = 2;   // ページの下のほうで始まるときは、次のページから始める
   c.push(...redoSec);
 
-  // 次に生かすこと
-  c.push({unbreakable: true, stack: sec('次に生かすこと', {ol: Array.from(document.querySelectorAll('.todo li'), tx)})});
-
   // 全一覧（選んだときだけ）
   if (full && C.list.length) {
     const l = C.list.slice().sort(byId);
