@@ -21,7 +21,7 @@ window.pdfReport = (C, full) => {
 
   // 表紙部分
   c.push({text: '第69期 繊維の一般知識テスト ／ 練習問題サイト', color: K.sub, fontSize: 8},
-    {text: '練習問題 正解率レポート（最終版）', font: 'Serif', bold: true, fontSize: 21, color: K.ai, margin: [0, 2, 0, 4]},
+    {text: ['練習問題 利用状況レポート最終版', {text: '（作成：染色課 岩尾）', fontSize: 13}], font: 'Serif', bold: true, fontSize: 21, color: K.ai, margin: [0, 2, 0, 4]},
     {text: `集計した期間：${range}`, bold: true, fontSize: 10, margin: [0, 0, 0, 3]},
     meta(tx(document.querySelector('header .meta')), [0, 0, 0, 9]));
   const stat = (id, small) => ({table: {widths: ['*'], body: [[{stack: [{text: $(id).textContent, bold: true, color: K.ai, fontSize: small ? 14 : 15}, {text: tx($(id).nextElementSibling), color: K.sub, fontSize: 6.8}]}]]}, layout: boxed});
@@ -90,10 +90,10 @@ window.pdfReport = (C, full) => {
   }
   c.push({text: tx(document.querySelector('footer')), color: K.sub, fontSize: 7.5, margin: [0, 16, 0, 0]});
 
-  const doc = {pageSize: 'A4', pageMargins: [40, 38, 40, 42], info: {title: '練習問題 正解率レポート（最終版）'}, content: c,
+  const doc = {pageSize: 'A4', pageMargins: [40, 38, 40, 42], info: {title: '練習問題 利用状況レポート最終版'}, content: c,
     pageBreakBefore: n => n.headlineLevel === 2 && n.startPosition.verticalRatio > .8,
     defaultStyle: {font: 'Sans', fontSize: 8.8, lineHeight: 1.22, color: K.ink},
-    footer: (n, all) => ({columns: [{text: '練習問題 正解率レポート（最終版）'}, {text: `${n} / ${all}`, alignment: 'right'}], margin: [40, 14, 40, 0], fontSize: 7.5, color: K.sub})};
+    footer: (n, all) => ({columns: [{text: '練習問題 利用状況レポート最終版'}, {text: `${n} / ${all}`, alignment: 'right'}], margin: [40, 14, 40, 0], fontSize: 7.5, color: K.sub})};
   const f = n => ({normal: n + '-R.ttf', bold: n + '-B.ttf', italics: n + '-R.ttf', bolditalics: n + '-B.ttf'});
   // フォントにない上付き・下付きの文字は、ふつうの文字に置き換える（H₂O → H2O）
   const SUBST = {'⁺':'+', '₂':'2', '₃':'3', '⁻':'-'};
