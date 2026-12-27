@@ -18,6 +18,7 @@
 |---|---|
 | 本番サイト（チラシのQRコードの飛び先） | https://awkward-180.github.io/seni-renshu/ |
 | リポジトリ | https://github.com/awkward-180/seni-renshu（main ブランチを GitHub Pages で公開） |
+| 正解率レポート（最終版） | https://awkward-180.github.io/seni-renshu/report/ （サイトからはリンクしていない。検索に出ないよう noindex を付けている） |
 | 案内チラシ（A4） | `_dev/チラシ/チラシ.html`（ブラウザで開いて PDF に保存） |
 | 教科書ページ画像（Google Drive） | フォルダ「テキスト画像」 https://drive.google.com/drive/folders/1EVmcj7n2cbuf6Rqu84orubaQxurj8KAV （ファイル名 `p057.jpg` の形式） |
 | Googleアナリティクス（測定ID G-VXSR9RSYW6） | 探索レポート「問題別 正解率ランキング」 https://analytics.google.com/analytics/web/#/analysis/a414809595p562451225/edit/wHYF7VmLQ7O21E81UAtXZw |
@@ -30,6 +31,7 @@
 
 ```
 index.html        サイト本体（HTML・CSS・JS・問題データをすべて1ファイルに収めている）
+report/           練習問題の正解率レポート（最終版）。直接編集しない（下の「正解率レポート」を参照）
 fig/              問題文中の図の画像（④問7、⑤問5・問7・問9、⑥問2・問7・問9）
 CLAUDE.md         この引き継ぎ書（_config.yml で公開対象から外している）
 _config.yml       GitHub Pages（Jekyll）の設定。CLAUDE.md などを公開から除外
@@ -112,6 +114,12 @@ _dev/             開発用の資料（先頭が _ なので GitHub Pages では
   - やり直したあとの解答は、これまでどおり GA に送らない。正解率は最初の解答だけで数える。
 - **`trackAnswer()` と `q_id` の形式を変えると、正解率ランキングが過去分とつながらなくなる。** 変える必要があるときは、先に本人に相談する。
 - フッターには計測していることの説明文を入れている。
+
+## 正解率レポート（report/）
+
+- 2026-12-27 に、本人の指示で公開した。社内向けだが、URLを知っていれば誰でも見られる。
+- 元データと作成スクリプトは `../作業用/GAレポート/`。`node build.js 日付` → `make_pdf_fonts.py` → `make_pages.py` の順に実行すると、`report/` に書き出される。
+- 教科書画像（Google Drive）へのリンクと、特定の人が推測される書き方は入れない。
 
 ## 変更してから公開するまで
 
